@@ -1,0 +1,129 @@
+defproc Splitter(chan?(int<16>) in_port; chan!(int<16>) out1; chan!(int<16>) out2) {
+    int<16> val;
+    chp {
+        *[
+            in_port?val;
+            out1!val, out2!val
+        ]
+    }
+}
+
+defproc HiddenNodeA_Sigmoid(chan?(int<16>) in1; chan?(int<16>) in2; chan!(int<16>) out_port) {
+    int<16> x1;
+    int<16> x2;
+    int<16> pos_sum;
+    int<16> neg_sum;
+    int<16> diff;
+    int<16> out_val;
+    chp {
+        *[
+            in1?x1, in2?x2;
+            pos_sum := 2132;
+            neg_sum := (x1 * 1578) + (x2 * 1578);
+            
+            [ pos_sum >= neg_sum ->
+                diff := pos_sum - neg_sum;
+                [ diff >= 1024 -> out_val := 1024
+                [] diff < 1024 -> out_val := (diff + 1024) / 2
+                ]
+            [] pos_sum < neg_sum ->
+                diff := neg_sum - pos_sum;
+                [ diff >= 1024 -> out_val := 0
+                [] diff < 1024 -> out_val := (1024 - diff) / 2
+                ]
+            ];
+            log("HA: x1=", x1, " x2=", x2, " out=", out_val);
+            out_port!out_val
+        ]
+    }
+}
+
+defproc HiddenNodeB_Sigmoid(chan?(int<16>) in1; chan?(int<16>) in2; chan!(int<16>) out_port) {
+    int<16> x1;
+    int<16> x2;
+    int<16> pos_sum;
+    int<16> neg_sum;
+    int<16> diff;
+    int<16> out_val;
+    chp {
+        *[
+            in1?x1, in2?x2;
+            pos_sum := (x1 * 2059) + (x2 * 2064);
+            neg_sum := 1029;
+            
+            [ pos_sum >= neg_sum ->
+                diff := pos_sum - neg_sum;
+                [ diff >= 1024 -> out_val := 1024
+                [] diff < 1024 -> out_val := (diff + 1024) / 2
+                ]
+            [] pos_sum < neg_sum ->
+                diff := neg_sum - pos_sum;
+                [ diff >= 1024 -> out_val := 0
+                [] diff < 1024 -> out_val := (1024 - diff) / 2
+                ]
+            ];
+            log("HB: x1=", x1, " x2=", x2, " out=", out_val);
+            out_port!out_val
+        ]
+    }
+}
+
+defproc OutputNode_Sigmoid(chan?(int<16>) in1; chan?(int<16>) in2; chan!(int<16>) out_port) {
+    int<16> hA;
+    int<16> hB;
+    int<16> pos_sum;
+    int<16> neg_sum;
+    chp {
+        *[
+            in1?hA, in2?hB;
+            log("OUT: hA=", hA, " hB=", hB);
+            pos_sum := (hA * 10) + (hB * 10);
+            neg_sum := 14729;
+            
+            [ pos_sum > neg_sum -> out_port!1
+            [] pos_sum <= neg_sum -> out_port!0
+            ]
+        ]
+    }
+}
+
+defproc Source(chan!(int<16>) x1_out; chan!(int<16>) x2_out) {
+    chp {
+        x1_out!0, x2_out!0;
+        x1_out!0, x2_out!1;
+        x1_out!1, x2_out!0;
+        x1_out!1, x2_out!1
+    }
+}
+
+defproc Sink(chan?(int<16>) in_port) {
+    int<16> y;
+    chp {
+        *[
+            in_port?y;
+            log("Output: ", y)
+        ]
+    }
+}
+
+defproc testbench() {
+    chan(int<16>) ch_x1, ch_x2;
+    chan(int<16>) ch_x1_A, ch_x1_B;
+    chan(int<16>) ch_x2_A, ch_x2_B;
+    chan(int<16>) ch_out_A, ch_out_B;
+    chan(int<16>) ch_final;
+
+    Source src(ch_x1, ch_x2);
+    
+    Splitter split_x1(ch_x1, ch_x1_A, ch_x1_B);
+    Splitter split_x2(ch_x2, ch_x2_A, ch_x2_B);
+
+    HiddenNodeA_Sigmoid nodeA(ch_x1_A, ch_x2_A, ch_out_A);
+    HiddenNodeB_Sigmoid nodeB(ch_x1_B, ch_x2_B, ch_out_B);
+
+    OutputNode_Sigmoid nodeOut(ch_out_A, ch_out_B, ch_final);
+
+    Sink snk(ch_final);
+}
+
+testbench main;
